@@ -109,7 +109,7 @@ func (m *ReservationModel) FromAPI(ctx context.Context, r *keadhcp4.Reservation)
 		setVal, d := types.SetValueFrom(ctx, types.StringType, r.ClientClasses)
 		diags.Append(d...)
 		m.ClientClasses = setVal
-	} else {
+	} else if !isEmptySet(m.ClientClasses) {
 		m.ClientClasses = types.SetNull(types.StringType)
 	}
 
@@ -127,6 +127,9 @@ func (m *ReservationModel) FromAPI(ctx context.Context, r *keadhcp4.Reservation)
 			diags.Append(odModel.FromAPI(ctx, &od)...)
 			if j := modelIndex[i]; j >= 0 {
 				odModel.Data = prior[j].Data
+				if len(od.ClientClasses) == 0 && isEmptySet(prior[j].ClientClasses) {
+					odModel.ClientClasses = prior[j].ClientClasses
+				}
 			}
 			optionDataModels = append(optionDataModels, odModel)
 		}
@@ -278,6 +281,10 @@ func (o *OptionDataModel) FromAPI(ctx context.Context, od *keadhcp4.OptionData) 
 	}
 
 	return diags
+}
+
+func isEmptySet(s types.Set) bool {
+	return !s.IsNull() && !s.IsUnknown() && len(s.Elements()) == 0
 }
 
 func byteStringToString(k kea.ByteString) *string {
