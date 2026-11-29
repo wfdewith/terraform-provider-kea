@@ -12,17 +12,17 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func optionDataAttributes() map[string]schema.Attribute {
+func optionDataAttributes(computed bool) map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"name": schema.StringAttribute{
 			Description: "Option name (e.g., `domain-name-servers`). Required if `code` is not set.",
 			Optional:    true,
-			Computed:    true,
+			Computed:    computed,
 		},
 		"code": schema.Int32Attribute{
 			Description: "Option code (0-255). Required if `name` is not set.",
 			Optional:    true,
-			Computed:    true,
+			Computed:    computed,
 			Validators: []validator.Int32{
 				int32validator.Between(0, math.MaxUint8),
 			},
@@ -30,7 +30,7 @@ func optionDataAttributes() map[string]schema.Attribute {
 		"space": schema.StringAttribute{
 			Description: "Option space. Defaults to `dhcp4`.",
 			Optional:    true,
-			Computed:    true,
+			Computed:    computed,
 		},
 		"data": schema.StringAttribute{
 			Description: "Option value. Format depends on `csv_format`.",
@@ -40,17 +40,17 @@ func optionDataAttributes() map[string]schema.Attribute {
 			Description: "When `true` (default), data is comma-separated values. " +
 				"When `false`, data is raw bytes as hex (`dead` or `0xdead`), colon/space-delimited octets (`de:ad` or `de ad`), or a quoted string (`'text'`).",
 			Optional: true,
-			Computed: true,
+			Computed: computed,
 		},
 		"always_send": schema.BoolAttribute{
 			Description: "Always send this option, even if not requested by the client.",
 			Optional:    true,
-			Computed:    true,
+			Computed:    computed,
 		},
 		"never_send": schema.BoolAttribute{
 			Description: "Never send this option to the client.",
 			Optional:    true,
-			Computed:    true,
+			Computed:    computed,
 		},
 		"client_classes": schema.SetAttribute{
 			Description: "Only send this option to clients in these classes. " +

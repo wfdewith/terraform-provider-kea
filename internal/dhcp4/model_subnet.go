@@ -2,7 +2,9 @@ package dhcp4
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
+	"net/netip"
 
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework-nettypes/cidrtypes"
@@ -10,7 +12,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/wfdewith/terraform-provider-kea/kea/keadhcp4"
+	"github.com/wfdewith/terraform-provider-kea/kea/keaquery"
 )
 
 type SubnetModel struct {
@@ -137,6 +141,85 @@ func (RelayModel) AttrTypes() map[string]attr.Type {
 	}
 }
 
+func (m *SubnetModel) ToAPI(ctx context.Context) (keadhcp4.Subnet, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	var d diag.Diagnostics
+
+	subnet := keadhcp4.Subnet{
+		ID:                         uint32(m.ID.ValueInt64()),
+		ValidLifetime:              uint32Pointer(m.ValidLifetime),
+		MinValidLifetime:           uint32Pointer(m.MinValidLifetime),
+		MaxValidLifetime:           uint32Pointer(m.MaxValidLifetime),
+		RenewTimer:                 uint32Pointer(m.RenewTimer),
+		RebindTimer:                uint32Pointer(m.RebindTimer),
+		Interface:                  stringPointer(m.Interface),
+		MatchClientID:              boolPointer(m.MatchClientID),
+		Authoritative:              boolPointer(m.Authoritative),
+		NextServer:                 ipv4Pointer(m.NextServer),
+		ServerHostname:             stringPointer(m.ServerHostname),
+		BootFileName:               stringPointer(m.BootFileName),
+		ReservationsGlobal:         boolPointer(m.ReservationsGlobal),
+		ReservationsInSubnet:       boolPointer(m.ReservationsInSubnet),
+		ReservationsOutOfPool:      boolPointer(m.ReservationsOutOfPool),
+		CalculateTeeTimes:          boolPointer(m.CalculateTeeTimes),
+		T1Percent:                  float64Pointer(m.T1Percent),
+		T2Percent:                  float64Pointer(m.T2Percent),
+		CacheThreshold:             float64Pointer(m.CacheThreshold),
+		CacheMaxAge:                uint32Pointer(m.CacheMaxAge),
+		AdaptiveLeaseTimeThreshold: float64Pointer(m.AdaptiveLeaseTimeThreshold),
+		DDNS:                       m.DDNSModel.ToAPI(),
+		StoreExtendedInfo:          boolPointer(m.StoreExtendedInfo),
+		Allocator:                  stringPointer(m.Allocator),
+		OfferLifetime:              uint32Pointer(m.OfferLifetime),
+		Subnet4o6Interface:         stringPointer(m.DHCP4o6Interface),
+		Subnet4o6InterfaceID:       stringPointer(m.DHCP4o6InterfaceID),
+		Subnet4o6Subnet:            stringPointer(m.DHCP4o6Subnet),
+	}
+
+	if !m.Subnet.IsNull() && !m.Subnet.IsUnknown() {
+		subnet.Subnet, d = m.Subnet.ValueIPv4Prefix()
+		diags.Append(d...)
+	}
+
+	subnet.ClientClasses, d = setToStrings(ctx, m.ClientClasses)
+	diags.Append(d...)
+	subnet.EvaluateAdditionalClasses, d = setToStrings(ctx, m.EvaluateAdditionalClasses)
+	diags.Append(d...)
+
+	if !m.Relay.IsNull() && !m.Relay.IsUnknown() {
+		var relay RelayModel
+		diags.Append(m.Relay.As(ctx, &relay, basetypes.ObjectAsOptions{})...)
+		subnet.Relay = relay.ToAPI(ctx, &diags)
+	}
+
+	if !m.Pools.IsNull() && !m.Pools.IsUnknown() {
+		var pools []PoolModel
+		diags.Append(m.Pools.ElementsAs(ctx, &pools, false)...)
+		for i := range pools {
+			pool, d := pools[i].ToAPI(ctx)
+			diags.Append(d...)
+			subnet.Pools = append(subnet.Pools, pool)
+		}
+	}
+
+	if !m.OptionData.IsNull() && !m.OptionData.IsUnknown() {
+		var options []OptionDataModel
+		diags.Append(m.OptionData.ElementsAs(ctx, &options, false)...)
+		for i := range options {
+			option, d := options[i].ToAPI(ctx)
+			diags.Append(d...)
+			subnet.OptionData = append(subnet.OptionData, option)
+		}
+	}
+
+	if !m.UserContext.IsNull() && !m.UserContext.IsUnknown() {
+		userContext := json.RawMessage(m.UserContext.ValueString())
+		subnet.UserContext = &userContext
+	}
+
+	return subnet, diags
+}
+
 func (m *SubnetModel) FromAPI(ctx context.Context, s *keadhcp4.Subnet) diag.Diagnostics {
 	var diags diag.Diagnostics
 	var d diag.Diagnostics
@@ -247,6 +330,50 @@ func (m *SubnetModel) poolsFromAPI(ctx context.Context, pools []keadhcp4.Pool) (
 	return set, diags
 }
 
+// KeepUnconfigured resets parameters that are null in prior back to null. Kea
+// fills these in from the global configuration when a subnet leaves them out,
+// so the values it returns may not have been configured by the user.
+func (m *SubnetModel) KeepUnconfigured(prior *SubnetModel) {
+	keepNull(&m.ValidLifetime, prior.ValidLifetime)
+	keepNull(&m.MinValidLifetime, prior.MinValidLifetime)
+	keepNull(&m.MaxValidLifetime, prior.MaxValidLifetime)
+	keepNull(&m.RenewTimer, prior.RenewTimer)
+	keepNull(&m.RebindTimer, prior.RebindTimer)
+	keepNull(&m.CalculateTeeTimes, prior.CalculateTeeTimes)
+	keepNull(&m.T1Percent, prior.T1Percent)
+	keepNull(&m.T2Percent, prior.T2Percent)
+	keepNull(&m.CacheThreshold, prior.CacheThreshold)
+	keepNull(&m.CacheMaxAge, prior.CacheMaxAge)
+	keepNull(&m.AdaptiveLeaseTimeThreshold, prior.AdaptiveLeaseTimeThreshold)
+	keepNull(&m.StoreExtendedInfo, prior.StoreExtendedInfo)
+	keepNull(&m.Allocator, prior.Allocator)
+	keepNull(&m.OfferLifetime, prior.OfferLifetime)
+	keepNull(&m.Relay, prior.Relay)
+}
+
+func (m *SubnetModel) BuildQuery() keaquery.SubnetQuery {
+	return keaquery.SubnetByID(uint32(m.ID.ValueInt64()))
+}
+
+func (m *DDNSModel) ToAPI() keadhcp4.DDNS {
+	return keadhcp4.DDNS{
+		DDNSSendUpdates:            boolPointer(m.DDNSSendUpdates),
+		DDNSOverrideNoUpdate:       boolPointer(m.DDNSOverrideNoUpdate),
+		DDNSOverrideClientUpdate:   boolPointer(m.DDNSOverrideClientUpdate),
+		DDNSReplaceClientName:      stringPointer(m.DDNSReplaceClientName),
+		DDNSGeneratedPrefix:        stringPointer(m.DDNSGeneratedPrefix),
+		DDNSQualifyingSuffix:       stringPointer(m.DDNSQualifyingSuffix),
+		DDNSUpdateOnRenew:          boolPointer(m.DDNSUpdateOnRenew),
+		DDNSConflictResolutionMode: stringPointer(m.DDNSConflictResolutionMode),
+		DDNSTTLPercent:             float64Pointer(m.DDNSTTLPercent),
+		DDNSTTL:                    uint32Pointer(m.DDNSTTL),
+		DDNSTTLMin:                 uint32Pointer(m.DDNSTTLMin),
+		DDNSTTLMax:                 uint32Pointer(m.DDNSTTLMax),
+		HostnameCharSet:            stringPointer(m.HostnameCharSet),
+		HostnameCharReplacement:    stringPointer(m.HostnameCharReplacement),
+	}
+}
+
 func (m *DDNSModel) FromAPI(d keadhcp4.DDNS) {
 	m.DDNSSendUpdates = types.BoolPointerValue(d.DDNSSendUpdates)
 	m.DDNSOverrideNoUpdate = types.BoolPointerValue(d.DDNSOverrideNoUpdate)
@@ -262,6 +389,47 @@ func (m *DDNSModel) FromAPI(d keadhcp4.DDNS) {
 	m.DDNSTTLMax = uint32ToInt64(d.DDNSTTLMax)
 	m.HostnameCharSet = types.StringPointerValue(d.HostnameCharSet)
 	m.HostnameCharReplacement = types.StringPointerValue(d.HostnameCharReplacement)
+}
+
+func (m *PoolModel) ToAPI(ctx context.Context) (keadhcp4.Pool, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	pool := keadhcp4.Pool{
+		PoolID: uint32Pointer(m.PoolID),
+		DDNS:   m.DDNSModel.ToAPI(),
+	}
+
+	if !m.Pool.IsNull() && !m.Pool.IsUnknown() {
+		parsed, err := keadhcp4.ParsePoolRange(m.Pool.ValueString())
+		if err != nil {
+			diags.AddError("Invalid Pool Range", err.Error())
+		} else {
+			pool.Pool = &parsed
+		}
+	}
+
+	var d diag.Diagnostics
+	pool.ClientClasses, d = setToStrings(ctx, m.ClientClasses)
+	diags.Append(d...)
+	pool.EvaluateAdditionalClasses, d = setToStrings(ctx, m.EvaluateAdditionalClasses)
+	diags.Append(d...)
+
+	if !m.OptionData.IsNull() && !m.OptionData.IsUnknown() {
+		var options []OptionDataModel
+		diags.Append(m.OptionData.ElementsAs(ctx, &options, false)...)
+		for i := range options {
+			option, d := options[i].ToAPI(ctx)
+			diags.Append(d...)
+			pool.OptionData = append(pool.OptionData, option)
+		}
+	}
+
+	if !m.UserContext.IsNull() && !m.UserContext.IsUnknown() {
+		userContext := json.RawMessage(m.UserContext.ValueString())
+		pool.UserContext = &userContext
+	}
+
+	return pool, diags
 }
 
 func (m *PoolModel) FromAPI(ctx context.Context, p *keadhcp4.Pool) diag.Diagnostics {
@@ -294,6 +462,23 @@ func (m *PoolModel) FromAPI(ctx context.Context, p *keadhcp4.Pool) diag.Diagnost
 	return diags
 }
 
+func (m *RelayModel) ToAPI(ctx context.Context, diags *diag.Diagnostics) *keadhcp4.Relay {
+	relay := &keadhcp4.Relay{IPAddresses: []netip.Addr{}}
+	if m.IPAddresses.IsNull() || m.IPAddresses.IsUnknown() {
+		return relay
+	}
+
+	var addresses []iptypes.IPv4Address
+	diags.Append(m.IPAddresses.ElementsAs(ctx, &addresses, false)...)
+	for _, address := range addresses {
+		addr, d := address.ValueIPv4Address()
+		diags.Append(d...)
+		relay.IPAddresses = append(relay.IPAddresses, addr)
+	}
+
+	return relay
+}
+
 func (m *RelayModel) FromAPI(ctx context.Context, r *keadhcp4.Relay) diag.Diagnostics {
 	addresses := make([]iptypes.IPv4Address, 0, len(r.IPAddresses))
 	for _, addr := range r.IPAddresses {
@@ -305,9 +490,25 @@ func (m *RelayModel) FromAPI(ctx context.Context, r *keadhcp4.Relay) diag.Diagno
 	return diags
 }
 
+func uint32Pointer(v types.Int64) *uint32 {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+	r := uint32(v.ValueInt64())
+	return &r
+}
+
 func uint32ToInt64(v *uint32) types.Int64 {
 	if v == nil {
 		return types.Int64Null()
 	}
 	return types.Int64Value(int64(*v))
+}
+
+func float64Pointer(v types.Float64) *float64 {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+	r := v.ValueFloat64()
+	return &r
 }

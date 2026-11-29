@@ -121,6 +121,12 @@ func optionDataFromAPI(ctx context.Context, prior types.Set, options []keadhcp4.
 			if len(options[i].ClientClasses) == 0 && isEmptySet(prior.ClientClasses) {
 				model.ClientClasses = prior.ClientClasses
 			}
+			keepNull(&model.Name, prior.Name)
+			keepNull(&model.Code, prior.Code)
+			keepNull(&model.Space, prior.Space)
+			keepNull(&model.CSVFormat, prior.CSVFormat)
+			keepNull(&model.AlwaysSend, prior.AlwaysSend)
+			keepNull(&model.NeverSend, prior.NeverSend)
 		}
 		models = append(models, model)
 	}

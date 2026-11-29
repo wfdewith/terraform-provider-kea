@@ -11,7 +11,7 @@ programmatically without requiring server restarts.
 
 Currently supported:
 - DHCPv4 host reservations (resource and data source)
-- DHCPv4 subnets (data source)
+- DHCPv4 subnets (resource and data source)
 
 ## Requirements
 

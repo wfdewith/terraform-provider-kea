@@ -4,6 +4,7 @@ import (
 	"net/netip"
 
 	"github.com/hashicorp/terraform-plugin-framework-nettypes/iptypes"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -40,4 +41,10 @@ func stringPointer(s types.String) *string {
 
 	r := s.ValueString()
 	return &r
+}
+
+func keepNull[T attr.Value](v *T, prior T) {
+	if prior.IsNull() {
+		*v = prior
+	}
 }

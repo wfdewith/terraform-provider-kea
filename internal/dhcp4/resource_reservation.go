@@ -149,7 +149,7 @@ func (r *ReservationResource) Schema(ctx context.Context, req resource.SchemaReq
 			"option_data": schema.SetNestedBlock{
 				Description: "DHCP options to send to this client, overriding subnet and global options.",
 				NestedObject: schema.NestedBlockObject{
-					Attributes: optionDataAttributes(),
+					Attributes: optionDataAttributes(true),
 					Validators: optionDataValidators(),
 				},
 			},

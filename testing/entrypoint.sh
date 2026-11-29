@@ -20,5 +20,7 @@ ip addr show dummy0
 ip addr show dummy1
 ip addr show dummy2
 
+cp /usr/local/share/kea/kea-dhcp4.conf /etc/kea/kea-dhcp4.conf
+
 echo "Starting Kea DHCP4 server..."
 exec /usr/sbin/kea-dhcp4 -X -c /etc/kea/kea-dhcp4.conf
