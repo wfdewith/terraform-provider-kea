@@ -35,3 +35,7 @@ func (c *Client) Version(ctx context.Context) (*version.Version, error) {
 	c.version = v
 	return v, nil
 }
+
+func (c *Client) WriteConfig(ctx context.Context) (*kea.ConfigFile, error) {
+	return kea.WriteConfig(ctx, c.transport)
+}

@@ -80,17 +80,17 @@ func Exec(ctx context.Context, trans Transport, command string, arguments any) e
 }
 
 func newCommand(command string, arguments any) (CommandRequest, error) {
-	var req CommandRequest
+	req := CommandRequest{Command: command}
+	if arguments == nil {
+		return req, nil
+	}
 
 	encArgs, err := json.Marshal(arguments)
 	if err != nil {
 		return req, err
 	}
 
-	req = CommandRequest{
-		Command:   command,
-		Arguments: json.RawMessage(encArgs),
-	}
+	req.Arguments = json.RawMessage(encArgs)
 	return req, nil
 }
 
