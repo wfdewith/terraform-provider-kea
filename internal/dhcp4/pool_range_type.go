@@ -17,7 +17,7 @@ type PoolRangeType struct {
 }
 
 func (t PoolRangeType) String() string {
-	return "keatypes.PoolRangeType"
+	return "dhcp4.PoolRangeType"
 }
 
 func (t PoolRangeType) ValueType(ctx context.Context) attr.Value {
