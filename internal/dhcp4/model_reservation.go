@@ -67,9 +67,9 @@ func (m *ReservationModel) ToAPI(ctx context.Context) (keadhcp4.Reservation, dia
 		ServerHostname: m.ServerHostname.ValueStringPointer(),
 	}
 
-	if !m.ClientClasses.IsNull() && !m.ClientClasses.IsUnknown() {
-		diags.Append(m.ClientClasses.ElementsAs(ctx, &reservation.ClientClasses, false)...)
-	}
+	var d diag.Diagnostics
+	reservation.ClientClasses, d = setToStrings(ctx, m.ClientClasses)
+	diags.Append(d...)
 
 	if !m.OptionData.IsNull() && !m.OptionData.IsUnknown() {
 		var optionDataModels []OptionDataModel
@@ -105,13 +105,9 @@ func (m *ReservationModel) FromAPI(ctx context.Context, r *keadhcp4.Reservation)
 	m.NextServer = iptypes.NewIPv4AddressPointerValue(addrPointerToString(r.NextServer))
 	m.ServerHostname = types.StringPointerValue(r.ServerHostname)
 
-	if len(r.ClientClasses) > 0 {
-		setVal, d := types.SetValueFrom(ctx, types.StringType, r.ClientClasses)
-		diags.Append(d...)
-		m.ClientClasses = setVal
-	} else if !isEmptySet(m.ClientClasses) {
-		m.ClientClasses = types.SetNull(types.StringType)
-	}
+	var d diag.Diagnostics
+	m.ClientClasses, d = setValueFrom(ctx, m.ClientClasses, types.StringType, r.ClientClasses)
+	diags.Append(d...)
 
 	if len(r.OptionData) > 0 {
 		var prior []OptionDataModel
@@ -245,9 +241,9 @@ func (o *OptionDataModel) ToAPI(ctx context.Context) (keadhcp4.OptionData, diag.
 	}
 	option.Value = value
 
-	if !o.ClientClasses.IsNull() && !o.ClientClasses.IsUnknown() {
-		diags.Append(o.ClientClasses.ElementsAs(ctx, &option.ClientClasses, false)...)
-	}
+	var d diag.Diagnostics
+	option.ClientClasses, d = setToStrings(ctx, o.ClientClasses)
+	diags.Append(d...)
 
 	return option, diags
 }
@@ -281,10 +277,6 @@ func (o *OptionDataModel) FromAPI(ctx context.Context, od *keadhcp4.OptionData) 
 	}
 
 	return diags
-}
-
-func isEmptySet(s types.Set) bool {
-	return !s.IsNull() && !s.IsUnknown() && len(s.Elements()) == 0
 }
 
 func byteStringToString(k kea.ByteString) *string {
