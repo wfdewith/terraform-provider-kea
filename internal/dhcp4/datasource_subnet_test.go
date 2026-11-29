@@ -22,6 +22,7 @@ func TestAccSubnetDataSource_byID(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "subnet", "10.67.0.0/24"),
 					resource.TestCheckResourceAttr(resourceName, "interface", "dummy0"),
 					resource.TestCheckResourceAttrSet(resourceName, "valid_lifetime"),
+					resource.TestCheckResourceAttr(resourceName, "relay.ip_addresses.#", "0"),
 					resource.TestCheckResourceAttr(resourceName, "pools.#", "1"),
 					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "pools.*", map[string]string{
 						"pool": "10.67.0.100-10.67.0.200",

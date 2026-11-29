@@ -10,7 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/wfdewith/terraform-provider-kea/kea/keadhcp4"
 )
 
@@ -188,9 +187,6 @@ func (m *SubnetModel) FromAPI(ctx context.Context, s *keadhcp4.Subnet) diag.Diag
 
 	if s.Relay != nil {
 		var relay RelayModel
-		if !m.Relay.IsNull() && !m.Relay.IsUnknown() {
-			diags.Append(m.Relay.As(ctx, &relay, basetypes.ObjectAsOptions{})...)
-		}
 		diags.Append(relay.FromAPI(ctx, s.Relay)...)
 		obj, d := types.ObjectValueFrom(ctx, RelayModel{}.AttrTypes(), relay)
 		diags.Append(d...)
@@ -305,7 +301,7 @@ func (m *RelayModel) FromAPI(ctx context.Context, r *keadhcp4.Relay) diag.Diagno
 	}
 
 	var diags diag.Diagnostics
-	m.IPAddresses, diags = setValueFrom(ctx, m.IPAddresses, iptypes.IPv4AddressType{}, addresses)
+	m.IPAddresses, diags = types.SetValueFrom(ctx, iptypes.IPv4AddressType{}, addresses)
 	return diags
 }
 
